@@ -1,0 +1,328 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NATS DIGITAL</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#172033}
+header{background:#101827;color:white;padding:18px}
+header h2{margin:0;color:#60a5fa}
+header p{margin:6px 0 0;color:#cbd5e1}
+.hero{background:linear-gradient(120deg,#172554,#2563eb);color:white;padding:35px 20px}
+main{max-width:950px;margin:auto;padding:18px}
+h2{font-size:21px}
+input,select{width:100%;padding:12px;margin:7px 0;border:1px solid #cbd5e1;border-radius:9px;font-size:15px}
+button{border:0;border-radius:9px;padding:12px;background:#2563eb;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.product,.panel,.cart{background:white;border-radius:13px;padding:13px;box-shadow:0 2px 8px #0001}
+.product img{width:100%;height:135px;object-fit:cover;border-radius:9px;background:#e2e8f0}
+.product h3{font-size:16px;margin:10px 0 5px}
+.price{color:#2563eb;font-weight:bold;margin:8px 0}
+.product button{width:100%;margin-top:5px}
+.small{font-size:12px;color:#64748b}
+.panel,.cart{margin-top:20px}
+.panel button{margin-top:7px}
+.admin-actions{display:flex;gap:6px;margin-top:8px}
+.admin-actions button{flex:1;font-size:12px;padding:9px}
+.delete{background:#dc2626}
+.secondary{background:#475569}
+#preview{width:110px;height:100px;object-fit:cover;border-radius:9px;display:none}
+.hidden{display:none!important}
+footer{text-align:center;padding:25px;color:#64748b}
+@media(min-width:650px){.products{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+<h2>⚡ NATS DIGITAL</h2>
+<p>TOKO MURAH</p>
+</header>
+
+<section class="hero">
+<h1>Belanja Digital Jadi Mudah!</h1>
+<p>Temukan produk digital favoritmu di NATS DIGITAL.</p>
+</section>
+
+<main>
+<section>
+<h2>🛍️ Katalog Produk</h2>
+<input id="search" placeholder="Cari produk..." oninput="renderProducts()">
+<div class="products" id="products"></div>
+</section>
+
+<section class="cart">
+<h2>🛒 Keranjang Saya</h2>
+<div id="cartItems">Keranjang masih kosong.</div>
+<p id="total"></p>
+<input id="customer" placeholder="Nama pelanggan">
+<input id="target" placeholder="ID Game / Nomor HP / Detail">
+<button onclick="checkout()">PESAN VIA WHATSAPP</button>
+</section>
+
+<section class="panel">
+<h2>⚙️ PANEL ADMIN</h2>
+<p class="small">Tambah, edit, hapus produk dan upload gambar dari galeri HP.</p>
+
+<form id="productForm">
+<input id="productName" placeholder="Nama produk" required>
+<select id="category">
+<option>Top Up Game</option>
+<option>Pulsa & Kuota</option>
+<option>Voucher Digital</option>
+<option>Aplikasi Premium</option>
+<option>Lainnya</option>
+</select>
+<input id="productPrice" type="number" min="0" placeholder="Harga produk (Rp)" required>
+<label for="productImage">📷 Pilih gambar produk</label>
+<input id="productImage" type="file" accept="image/*">
+<img id="preview" alt="Preview gambar">
+<button type="submit" id="saveButton">+ TAMBAH PRODUK</button>
+<button type="button" class="secondary" onclick="cancelEdit()">BATAL EDIT</button>
+</form>
+
+<h3>Daftar Produk Admin</h3>
+<div id="adminProducts"></div>
+</section>
+</main>
+
+<footer>© 2026 NATS DIGITAL</footer>
+
+<script>
+const WA_NUMBER="6283192517744";
+const STORAGE_KEY="nats_digital_products_v2";
+
+const defaults=[
+ {id:1,name:"Mobile Legends",category:"Top Up Game",price:0,image:"",},
+ {id:2,name:"Free Fire",category:"Top Up Game",price:0,image:"",},
+ {id:3,name:"Pulsa",category:"Pulsa & Kuota",price:0,image:"",},
+ {id:4,name:"Paket Internet",category:"Pulsa & Kuota",price:0,image:"",}
+];
+
+let products;
+try{
+ products=JSON.parse(localStorage.getItem(STORAGE_KEY))||defaults;
+ if(!Array.isArray(products))products=defaults;
+}catch(e){products=defaults;}
+
+let cart=[];
+let editingId=null;
+let selectedImage="";
+
+function save(){
+ try{
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(products));
+  return true;
+ }catch(e){
+  alert("Penyimpanan penuh. Gunakan gambar yang lebih kecil atau hapus produk lama.");
+  return false;
+ }
+}
+
+function money(n){
+ return "Rp "+Number(n).toLocaleString("id-ID");
+}
+
+function renderProducts(){
+ const area=document.getElementById("products");
+ area.replaceChildren();
+ const q=document.getElementById("search").value.toLowerCase();
+
+ products.filter(p=>(p.name+" "+p.category).toLowerCase().includes(q))
+ .forEach(p=>{
+  const card=document.createElement("article");
+  card.className="product";
+  const img=document.createElement("img");
+  img.alt=p.name;
+  img.src=p.image||"https://placehold.co/400x250/e2e8f0/475569?text=NATS+DIGITAL";
+  const name=document.createElement("h3");
+  name.textContent=p.name;
+  const cat=document.createElement("p");
+  cat.className="small";
+  cat.textContent=p.category;
+  const price=document.createElement("div");
+  price.className="price";
+  price.textContent=Number(p.price)>0?money(p.price):"Hubungi Admin";
+  const btn=document.createElement("button");
+  btn.textContent="Tambah ke Keranjang";
+  btn.onclick=()=>{cart.push(p.id);renderCart()};
+  card.append(img,name,cat,price,btn);
+  area.append(card);
+ });
+}
+
+function renderAdmin(){
+ const area=document.getElementById("adminProducts");
+ area.replaceChildren();
+ products.forEach(p=>{
+  const card=document.createElement("div");
+  card.style.padding="10px";
+  card.style.borderBottom="1px solid #ddd";
+  const title=document.createElement("b");
+  title.textContent=p.name+" - "+(p.price?money(p.price):"Belum ada harga");
+  const actions=document.createElement("div");
+  actions.className="admin-actions";
+  const edit=document.createElement("button");
+  edit.textContent="Edit";
+  edit.onclick=()=>editProduct(p.id);
+  const del=document.createElement("button");
+  del.textContent="Hapus";
+  del.className="delete";
+  del.onclick=()=>deleteProduct(p.id);
+  actions.append(edit,del);
+  card.append(title,actions);
+  area.append(card);
+ });
+}
+
+function renderCart(){
+ const area=document.getElementById("cartItems");
+ area.replaceChildren();
+ let total=0;
+ if(!cart.length){
+  area.textContent="Keranjang masih kosong.";
+ }else{
+  cart.forEach((id,index)=>{
+   const p=products.find(x=>x.id===id);
+   if(!p)return;
+   total+=Number(p.price);
+   const row=document.createElement("p");
+   row.textContent=p.name+" - "+(p.price?money(p.price):"Hubungi Admin")+" ";
+   const del=document.createElement("button");
+   del.textContent="×";
+   del.className="delete";
+   del.onclick=()=>{cart.splice(index,1);renderCart()};
+   row.append(del);
+   area.append(row);
+  });
+ }
+ document.getElementById("total").textContent="Total: "+money(total);
+}
+
+document.getElementById("productImage").addEventListener("change",function(){
+ const file=this.files[0];
+ if(!file)return;
+ if(!file.type.startsWith("image/")){
+  alert("Pilih file gambar.");
+  this.value="";
+  return;
+ }
+ if(file.size>5*1024*1024){
+  alert("Ukuran gambar maksimal 5 MB.");
+  this.value="";
+  return;
+ }
+ const reader=new FileReader();
+ reader.onload=e=>{
+  const img=new Image();
+  img.onload=()=>{
+   const canvas=document.createElement("canvas");
+   const scale=Math.min(1,700/Math.max(img.width,img.height));
+   canvas.width=Math.round(img.width*scale);
+   canvas.height=Math.round(img.height*scale);
+   canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+   selectedImage=canvas.toDataURL("image/jpeg",0.72);
+   const preview=document.getElementById("preview");
+   preview.src=selectedImage;
+   preview.style.display="block";
+  };
+  img.src=e.target.result;
+ };
+ reader.readAsDataURL(file);
+});
+
+document.getElementById("productForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ const name=document.getElementById("productName").value.trim();
+ const category=document.getElementById("category").value;
+ const price=Number(document.getElementById("productPrice").value);
+ if(!name||!Number.isFinite(price)||price<0){
+  alert("Periksa nama dan harga produk.");
+  return;
+ }
+ if(editingId!==null){
+  const p=products.find(x=>x.id===editingId);
+  if(p){
+   p.name=name;
+   p.category=category;
+   p.price=price;
+   if(selectedImage)p.image=selectedImage;
+  }
+ }else{
+  products.push({
+   id:Date.now(),
+   name,category,price,
+   image:selectedImage
+  });
+ }
+ if(save()){
+  alert("Produk berhasil disimpan!");
+  cancelEdit();
+  refresh();
+ }
+});
+
+function editProduct(id){
+ const p=products.find(x=>x.id===id);
+ if(!p)return;
+ editingId=id;
+ document.getElementById("productName").value=p.name;
+ document.getElementById("category").value=p.category;
+ document.getElementById("productPrice").value=p.price;
+ selectedImage="";
+ const preview=document.getElementById("preview");
+ preview.style.display=p.image?"block":"none";
+ if(p.image)preview.src=p.image;
+ document.getElementById("saveButton").textContent="SIMPAN PERUBAHAN";
+ document.getElementById("productForm").scrollIntoView({behavior:"smooth"});
+}
+
+function cancelEdit(){
+ editingId=null;
+ selectedImage="";
+ document.getElementById("productForm").reset();
+ document.getElementById("preview").style.display="none";
+ document.getElementById("saveButton").textContent="+ TAMBAH PRODUK";
+}
+
+function deleteProduct(id){
+ if(!confirm("Yakin ingin menghapus produk ini?"))return;
+ products=products.filter(p=>p.id!==id);
+ cart=cart.filter(x=>x!==id);
+ if(save())refresh();
+}
+
+function refresh(){
+ renderProducts();
+ renderAdmin();
+ renderCart();
+}
+
+function checkout(){
+ const name=document.getElementById("customer").value.trim();
+ const target=document.getElementById("target").value.trim();
+ if(!name||!target||!cart.length){
+  alert("Isi nama, detail dan pilih produk!");
+  return;
+ }
+ if(WA_NUMBER.includes("X")){
+  alert("Admin harus mengatur nomor WhatsApp di kode website.");
+  return;
+ }
+ const chosen=cart.map(id=>products.find(p=>p.id===id)).filter(Boolean);
+ const detail=chosen.map(p=>p.name+" ("+(p.price?money(p.price):"Hubungi Admin")+")").join(", ");
+ const msg="Halo NATS DIGITAL!%0ANama: "+encodeURIComponent(name)+
+ "%0ADetail: "+encodeURIComponent(target)+
+ "%0AProduk: "+encodeURIComponent(detail)+
+ "%0ATotal: "+encodeURIComponent(money(chosen.reduce((s,p)=>s+Number(p.price),0)));
+ window.open("https://wa.me/"+WA_NUMBER+"?text="+msg,"_blank");
+}
+
+refresh();
+</script>
+</body>
+</html>
